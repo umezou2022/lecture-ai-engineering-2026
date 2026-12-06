@@ -76,11 +76,46 @@ Terraformを使うとIaCの仕組みで定義済みの形に実行してくれ�
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
+- どこまで進んだか：基礎
 - やったこと：
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+
+動作
+時刻：2026-12-05 08:53:27
+使ったモデル：us.amazon.nova-lite-v1:0
+トークン数：入力： 2トークン、 出力： 33トークン、（合計： 35トークン）
+実行時間：2574.45 ms（課金対象時間： 2910 ms、初回初期化： 335.17 ms、最大メモリ使用量 90 MB / 128 MB
+
+公開範囲
+画面URL：URLを知っていれば誰でもログイン画面までは表示できる（CloudFront）
+サインアップ：招待制となっているため事前に登録したメールアドレスユーザのみが登録できる（Cognite）
+API：認証済みのユーザのみが利用可能（API Gateway）
+チャット：サインアップ済ユーザのみ
+
+構成
+| アプリの役割 | AWS サービス・機能 | 対応する主な Terraform リソース（`terraform state list` の出力） |
+| :--- | :--- | :--- |
+| 公開配信（CDN・HTTPS） | **Amazon CloudFront**<br>S3 の画面ファイルをインターネットへ HTTPS で配信 | ・`aws_cloudfront_distribution.website`<br>・`aws_cloudfront_origin_access_control.website`（S3 への安全な接続制御） |
+| 画面ソース格納 | **Amazon S3**<br>HTML・JS・CSS・設定ファイルの保管と外部からの直接アクセス遮断 | ・`aws_s3_bucket.website`<br>・`aws_s3_object.index_html` / `aws_s3_object.config_js` / `aws_s3_object.frontend[...]`<br>・`aws_s3_bucket_public_access_block.website` / `aws_s3_bucket_policy.website` / `aws_s3_bucket_cors_configuration.website` |
+| 認証機能（招待制） | **Amazon Cognito**<br>許可されたユーザー（`allowed_emails`）の管理とログイン認証 | ・`aws_cognito_user_pool.chatbot`<br>・`aws_cognito_user_pool_client.chatbot`<br>・`aws_cognito_user.allowed[0]` |
+| API 受付・認可 | **Amazon API Gateway**<br>Cognito の認証を確認し、正規のリクエストを Lambda へ中継 | ・`aws_api_gateway_rest_api.chatbot`<br>・`aws_api_gateway_authorizer.cognito`（トークン検証）<br>・`aws_api_gateway_resource.chat` / `aws_api_gateway_method.chat_post` / `aws_api_gateway_integration.chat_post`<br>・`aws_api_gateway_deployment.chatbot` / `aws_api_gateway_stage.prod`<br>・`aws_api_gateway_method.options[...]` / `aws_api_gateway_gateway_response.cors[...]`（CORS 設定） |
+| サーバーレス実行環境 | **AWS Lambda**<br>質問文を受け取り Bedrock を呼び出す処理とログ出力・権限管理 | ・`aws_lambda_function.chat`<br>・`aws_lambda_permission.api_gateway`（API Gateway からの起動許可）<br>・`aws_iam_role.chat_lambda` / `aws_iam_role_policy.chat_lambda_bedrock` / `aws_iam_role_policy_attachment.chat_lambda_basic`<br>・`aws_cloudwatch_log_group.chat_lambda`（実行ログ保存） |
+| LLM エンジン | **Amazon Bedrock**<br>質問に対する回答生成（既存マネージドサービスのため新規作成リソースはなし） | ※ 新規作成リソースなし（`aws_iam_role_policy.chat_lambda_bedrock` と Lambda の環境変数経由で `us.amazon.nova-lite-v1:0` を呼び出し） |
+
+月額試算
+使用モデル：us.amazon.nova-lite-v1:0 / us-east-1
+入力単価：$0.06 / 100万トークン = $0.00000006
+出力単価：$0.24 / 100万トークン = $0.00000024
+月間質問数：20,000回（仮定）
+1回あたりのコスト：2 * 0.00000006 + 33 * 0.00000024 = 0.00000804
+月間コスト：20000 * 0.00000804 = 0.1608
+∴約$0.16/月（$1 = ￥150とすると、約￥24）
+
 - AI ツールを使った箇所と、自分で確かめた範囲：
+構成で不明な部分はAIツールを使って確認
+
 - 気づき・疑問：
+
 
 ### 実装 の記録
 
